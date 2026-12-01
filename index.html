@@ -12,7 +12,7 @@
 :root{
   --bg:#f4f6f9; --surface:#ffffff; --fg:#1d2733; --muted:#5f6b7a; --line:#dde3ea; --soft:#eef1f5;
   --brand:#1f3a5f; --brand-fg:#ffffff;
-  --pc:#2f5bd3; --pc-bg:#e9efff; --ev:#0f8a7e; --ev-bg:#e3f5f2; --cm:#7a2fc2; --cm-bg:#f2e8fd; --cm-fg:#ffffff;
+  --pc:#2f5bd3; --pc-bg:#e9efff; --ev:#0f8a7e; --ev-bg:#e3f5f2; --cm:#7a2fc2; --cm-bg:#f2e8fd; --cm-fg:#ffffff; --ad:#c2410c; --ad-bg:#fff1e6;
   --ok:#1e7f43; --ok-bg:#dff3e6; --wait:#a15c00; --wait-bg:#fff1d6; --late:#c0352b; --late-bg:#fde4e1; --na:#8a94a3; --na-bg:#eef0f3;
   --sans:"Source Sans 3","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
   --r:8px; color-scheme:light;
@@ -20,7 +20,7 @@
 @media (prefers-color-scheme: dark){:root{
   --bg:#12171e; --surface:#1a212b; --fg:#e6ebf1; --muted:#9aa6b4; --line:#2e3946; --soft:#222b36;
   --brand:#24456f; --brand-fg:#ffffff;
-  --pc:#8fb0ff; --pc-bg:#1e2a4a; --ev:#5fd0c3; --ev-bg:#16332f; --cm:#c9a2ff; --cm-bg:#2f2145; --cm-fg:#241433;
+  --pc:#8fb0ff; --pc-bg:#1e2a4a; --ev:#5fd0c3; --ev-bg:#16332f; --cm:#c9a2ff; --cm-bg:#2f2145; --cm-fg:#241433; --ad:#ffb27a; --ad-bg:#3a2414;
   --ok:#6fd497; --ok-bg:#173524; --wait:#f2b55a; --wait-bg:#3a2a10; --late:#ff8a80; --late-bg:#3f1d1a; --na:#8792a0; --na-bg:#252d37; color-scheme:dark}}
 
 *{box-sizing:border-box}
@@ -109,6 +109,10 @@ select.csel{display:block;margin-top:4px;font-size:.75rem;padding:2px 4px;width:
 .chip{position:relative;display:grid;gap:3px;border:1px solid transparent;border-left:4px solid var(--pc);border-radius:6px;padding:4px 6px;background:var(--pc-bg);font-size:.8rem;line-height:1.25;cursor:grab;text-align:left;width:100%;touch-action:manipulation;color:var(--fg)}
 .chip.ev{border-left-color:var(--ev);background:var(--ev-bg)}
 .chip.cmpc{border-left-color:var(--cm);background:var(--cm-bg)}
+.chip.ad{border-left-color:var(--ad);background:var(--ad-bg)} .chip.wk.ad,.chip.bl.ad{border-left-color:var(--ad)} .tag.ad{background:var(--ad);color:#fff}
+.chip.adl .ct{font-size:.8rem} .chip.adl .cm{font-size:.7rem}
+.typesw button[data-t="Ad"][aria-pressed="true"]{background:var(--ad);color:#fff} select.tsel.t-ad{background:var(--ad-bg);color:var(--ad);border-color:var(--ad)}
+.adlist{display:grid;gap:6px;margin:6px 0} .adrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .adrow input[type=date]{width:auto} .adrow label{display:flex;gap:6px;align-items:center;font-weight:600} .adrow label input{width:auto;margin:0} .adrow.done input[type=date]{color:var(--muted)}
 .chip.late{border-color:var(--late);border-left-color:var(--late)}
 .chip:hover{filter:brightness(.98);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .chip .ct{padding-right:20px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
@@ -341,6 +345,7 @@ th.ck{text-align:center;white-space:normal;min-width:64px;line-height:1.2}
     <div class="tabs" role="tablist" aria-label="Filter by PC type" id="pcTabs">
       <button role="tab" data-f="minister" aria-selected="false" type="button">Minister PC<span class="pcn" id="pcn-minister"></span></button>
       <button role="tab" data-f="cm" aria-selected="false" type="button">CM PC<span class="pcn" id="pcn-cm"></span></button>
+      <button role="tab" data-f="ads" aria-selected="false" type="button">Ads<span class="pcn" id="pcn-ads"></span></button>
       <button role="tab" data-f="all" aria-selected="true" type="button">All<span class="pcn" id="pcn-all"></span></button>
     </div>
     <select id="pocF" aria-label="Filter by POC"><option value="">All POCs</option></select>
@@ -363,7 +368,7 @@ const ADS=["None","Size TBD","Half page","Full page"];
 const OVERALL=["Pending","Done","To be done by CM","Dropped","Archived"];
 const ITEMS=[
   {k:"onePager",short:"OP",label:"One pager",owner:"Department",phase:"Before",opts:REC3,off:-1,when:a=>true},
-  {k:"adCoord",short:"AD",label:"Ad coordinated with parent department",owner:"Parent department",phase:"Before",opts:DONE3,off:-1,when:a=>a.printAd&&a.printAd!=="None"},
+  {k:"adCoord",short:"AD",label:"Ad coordinated with parent department",owner:"Parent department",phase:"Before",opts:DONE3,off:-1,when:a=>adsOf(a).length>0||hasFmt(a,"Print ad")},
   {k:"calendarPosted",short:"CAL",label:"Calendar posted (Ministers group, Media execution call)",owner:"",phase:"Before",opts:DONE3,off:-1,when:a=>true},
   {k:"live",short:"LV",label:"Live",owner:"",phase:"On the day",opts:LIVE3,off:0,when:a=>a.type==="Event"},
   {k:"bytes",short:"BY",label:"Bytes recorded",owner:"",phase:"On the day",opts:LIVE3,off:0,when:a=>a.type==="Event"},
@@ -376,7 +381,19 @@ const OPT_LABEL={NA:"Not applicable"};
 const FIELDS=["id","type","date","time","title","minister","venue","district","context","printAd",...ITEMS.map(i=>i.k),"digitalLink","socialLink","remarks","createdAt","updatedAt","sector","poc","status","week","timing","formats"];
 function dflt(it){return it.opts===LIVE3?"Not needed":"Pending"}
 function v(a,it){return a[it.k]||dflt(it)}
-function applicable(a){return ITEMS.filter(i=>i.when(a))}
+function applicable(a){return a.type==="Ad"?[]:ITEMS.filter(i=>i.when(a))}
+/* Print ads of a PC/event live in the Print ad column as release dates: "2026-12-03; 2026-12-05 (released)". */
+function adsOf(a){if(a.type==="Ad")return [];const L=[];String(a.printAd||"").replace(/(\d{4}-\d{2}-\d{2})(\s*\(released\))?/g,(m,d,r)=>{L.push({d,done:!!r})});
+  if(!L.length){const x=fmtRaw(a).find(y=>fmtName(y)==="Print ad");const d=x&&rawDate(x);if(d)L.push({d,done:/\(done\)$/i.test(x)})}
+  return L.sort((p,q)=>p.d.localeCompare(q.d))}
+function adsPatch(a,L){L=L.filter(x=>x.d).sort((p,q)=>p.d.localeCompare(q.d));
+  const raw=fmtRaw(a).filter(x=>fmtName(x)!=="Print ad");
+  const want=L.length>0||hasFmt(a,"Print ad");const allDone=L.length>0&&L.every(x=>x.done);
+  if(want)raw.push("Print ad"+(allDone?" (done)":""));
+  const f=FORMATS.flatMap(F=>raw.filter(x=>fmtName(x)===F)).concat(raw.filter(x=>!FORMATS.includes(fmtName(x))));
+  return {printAd:L.length?L.map(x=>x.d+(x.done?" (released)":"")).join("; "):(want?"Date TBD":"None"),formats:f.join(", ")}}
+function adsText(a){const L=adsOf(a);return L.length?L.map(x=>fmt(x.d,{day:"numeric",month:"short"})+(x.done?" (released)":"")).join(", "):(hasFmt(a,"Print ad")?"Date TBD":"None")}
+function adCount(a){return a.type==="Ad"?1:adsOf(a).length}
 function isArchived(a){return /^archived$/i.test(a.status||"")}
 function isClosed(a){return /^(done|dropped|archived)$/i.test(a.status||"")||/^inaugurated/i.test(a.week||"")}
 function stateOf(a,it){if(!itOn(a,it))return"na";const x=v(a,it);if(x==="Pending")return a.date&&addDays(a.date,it.off)<TODAY?"late":"open";if(x==="NA"||x==="Not needed")return"na";return"done"}
@@ -442,7 +459,7 @@ function normTime(s){s=String(s||"").trim();if(!s||/^\d{1,2}:\d{2}$/.test(s))ret
 function save(a){a.updatedAt=new Date().toISOString();const i=state.acts.findIndex(x=>x.id===a.id);if(i>=0)state.acts[i]=a;else state.acts.push(a);if(i>=0&&!dlg.open&&quickRow(a))drawChrome();else render();queue({op:"save",row:clean(a)})}
 function patch(id,p){const a=state.acts.find(x=>x.id===id);if(!a)return;save({...a,...p})}
 function remove(id){state.acts=state.acts.filter(a=>a.id!==id);render();queue({op:"delete",id})}
-function blank(type,date){const a={id:uid(type==="PC"?"pc":"ev"),type,date:date||TODAY,time:"Tentative",title:"",minister:"",venue:"",district:"",context:"",printAd:"None",digitalLink:"",socialLink:"",remarks:"",createdAt:new Date().toISOString()};
+function blank(type,date){const a={id:uid(type==="PC"?"pc":type==="Ad"?"ad":"ev"),type,date:date||TODAY,time:"Tentative",title:"",minister:"",venue:"",district:"",context:"",printAd:"None",digitalLink:"",socialLink:"",remarks:"",createdAt:new Date().toISOString()};
   return a}
 
 let lastSig="",rowSigs=new Map();
@@ -481,11 +498,11 @@ function render(){
 function drawChrome(){
   const st=document.getElementById("sheetTab");if(st)st.href=(cfg&&cfg.sheet)||DEFAULT_SHEET;
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===state.view));
-  document.querySelectorAll("#pcTabs button").forEach(b=>{b.setAttribute("aria-selected",b.dataset.f===state.pcf);document.getElementById("pcn-"+b.dataset.f).textContent=state.acts.filter(a=>!isArchived(a)&&matchPoc(a)&&matchWeek(a)&&matchPcf(a,b.dataset.f)).length});
+  document.querySelectorAll("#pcTabs button").forEach(b=>{b.setAttribute("aria-selected",b.dataset.f===state.pcf);const L=state.acts.filter(a=>!isArchived(a)&&matchPoc(a)&&matchWeek(a)&&matchPcf(a,b.dataset.f));document.getElementById("pcn-"+b.dataset.f).textContent=b.dataset.f==="ads"?L.reduce((s,a)=>s+adCount(a),0):L.length});
   drawPocFilter();drawWeekFilter();
   const n=visible().filter(a=>a.date&&!isClosed(a)).reduce((s,a)=>s+applicable(a).filter(it=>isOpen(a,it)).length+FORMATS.filter(f=>hasFmt(a,f)&&!fmtDone(a,f)).length,0);const pc=document.getElementById("pendCount");pc.hidden=!n;pc.textContent=n;
 }
-function marksHTML(a){return `<span class="marks">${CHIP_MARKS.map(k=>{const it=ITEMS.find(i=>i.k===k);return `<span class="mk ${stateOf(a,it)}" title="${esc(it.label)}: ${esc(OPT_LABEL[v(a,it)]||v(a,it))}">${it.short}</span>`}).join("")}</span>`}
+function marksHTML(a){if(a.type==="Ad")return "";return `<span class="marks">${CHIP_MARKS.map(k=>{const it=ITEMS.find(i=>i.k===k);return `<span class="mk ${stateOf(a,it)}" title="${esc(it.label)}: ${esc(OPT_LABEL[v(a,it)]||v(a,it))}">${it.short}</span>`}).join("")}</span>`}
 function isDoneSt(a){return /^done$/i.test(a.status||"")}
 function toggleDone(id){const a=state.acts.find(x=>x.id===id);if(!a)return;const old=a.status||"",on=!isDoneSt(a);patch(id,{status:on?"Done":"Pending"});toast(on?"Marked done":"Reopened",()=>patch(id,{status:old}))}
 function doneBox(a){const on=isDoneSt(a);return `<span class="dn${on?" on":""}" title="${on?"Reopen":"Mark as done"}">✓</span>`}
@@ -499,40 +516,48 @@ const CONF=["Confirmed","Tentative"];
 function confOf(a){const x=String(a.time||"").trim();return /^confirmed$/i.test(x)?"Confirmed":"Tentative"}
 function confTag(a){const c=confOf(a);return c?` <span class="tag cf ${c==="Tentative"?"tent":"conf"}">${c}</span>`:""}
 function confCls(a){const c=confOf(a);return c==="Tentative"?" tent":c==="Confirmed"?" conf":""}
-function typeTag(a){if(isCmPc(a))return `<span class="tag cmpc">CM PC</span>`+confTag(a);return `<span class="tag ${a.type==="Event"?"ev":"pc"}">${a.type==="Event"?"Event":"PC"}</span>`+confTag(a)}
+function typeTag(a){if(a.type==="Ad")return `<span class="tag ad">Ad</span>`+confTag(a);if(isCmPc(a))return `<span class="tag cmpc">CM PC</span>`+confTag(a);return `<span class="tag ${a.type==="Event"?"ev":"pc"}">${a.type==="Event"?"Event":"PC"}</span>`+confTag(a)}
 
 function renderCal(){
   const wkScroll={};main.querySelectorAll(".wkbox").forEach(b=>wkScroll[b.dataset.d]=b.scrollTop);
   main.innerHTML="";const vw=document.createElement("div");vw.className="view";
-  const byWk={};visibleF().filter(a=>!a.date).forEach(a=>{const s=weekSunday(a.week);if(s)(byWk[s]=byWk[s]||[]).push(a)});
+  const byWk={};calActs().filter(a=>!a.date).forEach(a=>{const s=weekSunday(a.week);if(s)(byWk[s]=byWk[s]||[]).push(a)});
   const [y,m]=state.month.split("-").map(Number);const first=new Date(y,m-1,1);
   const brief=state.briefs[TODAY];
   if(brief&&brief.text){const d=document.createElement("details");d.className="brief";d.innerHTML=`<summary>Today's morning brief</summary>`;const p=document.createElement("div");p.style.marginTop="6px";p.textContent=brief.text;d.append(p);vw.append(d)}
   const bar=document.createElement("div");bar.className="bar";
   bar.innerHTML=`<div class="left calnav"><button class="btn sm" id="pm" type="button" aria-label="Previous month">‹</button><h2>${first.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</h2><button class="btn sm" id="nm" type="button" aria-label="Next month">›</button><button class="btn sm" id="tm" type="button">Today</button></div>
-  <div class="legend"><span>${typeTag({type:"PC"})}</span><span class="tag cmpc">CM PC</span><span>${typeTag({type:"Event"})}</span><span><i class="sw done"></i>done</span><span><i class="sw open"></i>pending</span><span><i class="sw late"></i>overdue</span><span><i class="sw na"></i>not applicable</span><span><i class="sw wk"></i>target week</span><span><s>Entry</s> finished</span><span class="small">OP one pager · PR happened · DG digital report · SM social report</span></div>`;
+  <div class="legend"><span>${typeTag({type:"PC"})}</span><span class="tag cmpc">CM PC</span><span>${typeTag({type:"Event"})}</span><span class="tag ad">Ad</span><span><i class="sw done"></i>done</span><span><i class="sw open"></i>pending</span><span><i class="sw late"></i>overdue</span><span><i class="sw na"></i>not applicable</span><span><i class="sw wk"></i>target week</span><span><s>Entry</s> finished</span><span class="small">OP one pager · PR happened · DG digital report · SM social report</span></div>`;
   vw.append(bar);
   const wrap=document.createElement("div");wrap.className="calwrap";const cal=document.createElement("div");cal.className="cal";
   ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>cal.insertAdjacentHTML("beforeend",`<div class="dow">${d}</div>`));
   const start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const adChips=state.pcf==="minister"||state.pcf==="cm"||state.pcf==="all"||state.pcf==="ads"?visibleF().filter(a=>a.type!=="Ad").flatMap(a=>adsOf(a).map((x,i)=>({a,d:x.d,done:x.done,i}))):[];
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);const ds=iso(d);if(i>=35&&d.getMonth()!==m-1)break;
-    const items=visibleF().filter(a=>a.date===ds).sort((p,q)=>(p.time||"99").localeCompare(q.time||"99"));
+    const items=calActs().filter(a=>a.date===ds).sort((p,q)=>(p.time||"99").localeCompare(q.time||"99"));
     const cell=document.createElement("div");cell.className="day"+(d.getMonth()!==m-1?" out":"")+(ds===TODAY?" today":"")+(i%7>=5?" wkend":"");cell.dataset.date=ds;
     cell.innerHTML=`<div class="dh"><span class="d">${d.getDate()}</span><button class="add" type="button" aria-label="Add on ${fmt(ds)}">+</button></div>`;
     cell.querySelector(".add").onclick=e=>{e.stopPropagation();openNew(ds)};
     cell.ondblclick=e=>{if(!e.target.closest(".chip"))openNew(ds)};
     items.forEach(a=>{
-      const c=document.createElement("button");c.type="button";c.className="chip"+(a.type==="Event"?" ev":"")+(isCmPc(a)?" cmpc":"")+confCls(a)+(isClosed(a)?" inactive":"")+(isLate(a)?" late":"");c.dataset.id=a.id;
+      const c=document.createElement("button");c.type="button";c.className="chip"+(a.type==="Event"?" ev":"")+(a.type==="Ad"?" ad":"")+(isCmPc(a)?" cmpc":"")+confCls(a)+(isClosed(a)?" inactive":"")+(isLate(a)?" late":"");c.dataset.id=a.id;
       c.setAttribute("aria-label",`${a.type}: ${a.title||"Untitled"}. Double-click to open.`);
       c.innerHTML=`<span class="ct">${esc(a.title||"Untitled")}</span><span class="cm">${typeTag(a)} ${esc(a.venue||[a.sector,a.poc].filter(Boolean).join(" · "))}</span>${marksHTML(a)}${doneBox(a)}`;
       c.ondblclick=e=>{e.stopPropagation();openEdit(a.id)};
       c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(a.id)}};
       wireDone(c,a);attachDrag(c,a.id);cell.append(c)});
+    adChips.filter(x=>x.d===ds).forEach(({a,d,done,i})=>{
+      const c=document.createElement("button");c.type="button";c.className="chip ad adl"+confCls(a)+(done?" inactive":"")+(!done&&d<TODAY?" late":"");
+      c.title=`Print ad for “${a.title||"Untitled"}”. Double-click to open.`;
+      c.innerHTML=`<span class="ct">${esc(a.title||"Untitled")}</span><span class="cm"><span class="tag ad">Ad</span> for ${a.type==="Event"?"event":isCmPc(a)?"CM PC":"PC"}${a.date&&a.date!==d?" on "+fmt(a.date,{day:"numeric",month:"short"}):""}</span><span class="dn${done?" on":""}" title="${done?"Mark not released":"Mark released"}">✓</span>`;
+      c.ondblclick=e=>{e.stopPropagation();openEdit(a.id)};c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(a.id)}};
+      const dn=c.querySelector(".dn");dn.ondblclick=e=>e.stopPropagation();dn.onclick=e=>{e.preventDefault();e.stopPropagation();setAd(a,i,{done:!done});toast(done?"Ad marked not released":"Ad marked released")};
+      cell.append(c)});
     const wkItems=(byWk[ds]||[]).sort((p,q)=>isClosed(p)-isClosed(q)||isCmPc(q)-isCmPc(p)||(p.sector||"").localeCompare(q.sector||""));
     if(wkItems.length){cell.insertAdjacentHTML("beforeend",`<div class="wkh">${esc(wkItems[0].week)} · ${wkItems.length}</div>`);
       const box=document.createElement("div");box.className="wkbox";box.dataset.d=ds;
-      wkItems.forEach(a=>{const c=document.createElement("button");c.type="button";c.className="chip wk"+(a.type==="Event"?" ev":"")+(isCmPc(a)?" cmpc":"")+confCls(a)+(isClosed(a)?" inactive":"");c.dataset.id=a.id;c.title=`${a.title||"Untitled"} (target: ${a.week}). Drag to a day to fix the date.`;
+      wkItems.forEach(a=>{const c=document.createElement("button");c.type="button";c.className="chip wk"+(a.type==="Event"?" ev":"")+(a.type==="Ad"?" ad":"")+(isCmPc(a)?" cmpc":"")+confCls(a)+(isClosed(a)?" inactive":"");c.dataset.id=a.id;c.title=`${a.title||"Untitled"} (target: ${a.week}). Drag to a day to fix the date.`;
         c.innerHTML=`<span class="ct">${esc(a.title||"Untitled")}</span>${doneBox(a)}`;
         c.ondblclick=e=>{e.stopPropagation();openEdit(a.id)};c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(a.id)}};
         wireDone(c,a);attachDrag(c,a.id);box.append(c)});
@@ -569,11 +594,11 @@ function fmtRaw(a){return (a.formats||"").split(",").map(s=>s.trim()).filter(Boo
 function fmtName(x){return x.replace(/\s*\(done\)$/i,"").replace(/\s*@\s*\d{4}-\d{2}-\d{2}$/,"")}
 function rawDate(x){const m=String(x||"").match(/@\s*(\d{4}-\d{2}-\d{2})/);return m?m[1]:""}
 function fmtCompose(f,d,done){return f+(d?" @"+d:"")+(done?" (done)":"")}
-function fmtDate(a,f){return rawDate(fmtRaw(a).find(x=>fmtName(x)===f))}
-function setFmtDate(a,f,d){return {formats:fmtRaw(a).map(x=>fmtName(x)===f?fmtCompose(f,d,/\(done\)$/i.test(x)):x).join(", ")}}
+function fmtDate(a,f){if(f==="Print ad"){const L=adsOf(a);if(L.length)return (L.find(x=>!x.done)||L[0]).d}return rawDate(fmtRaw(a).find(x=>fmtName(x)===f))}
+function setFmtDate(a,f,d){if(f==="Print ad"){const L=adsOf(a),i=L.findIndex(x=>!x.done);if(i>=0){if(d)L[i].d=d;else L.splice(i,1)}else if(d)L.push({d,done:false});return adsPatch(a,L)}return {formats:fmtRaw(a).map(x=>fmtName(x)===f?fmtCompose(f,d,/\(done\)$/i.test(x)):x).join(", ")}}
 function fmtList(a){return fmtRaw(a).map(fmtName)}
 function fmtDone(a,f){return fmtRaw(a).some(x=>fmtName(x)===f&&/\(done\)$/i.test(x))}
-function setFmtDone(a,f,on){return {formats:fmtRaw(a).map(x=>fmtName(x)===f?fmtCompose(f,rawDate(x),on):x).join(", ")}}
+function setFmtDone(a,f,on){if(f==="Print ad"&&adsOf(a).length)return adsPatch(a,adsOf(a).map(x=>({d:x.d,done:on})));return {formats:fmtRaw(a).map(x=>fmtName(x)===f?fmtCompose(f,rawDate(x),on):x).join(", ")}}
 function hasFmt(a,f){return fmtList(a).includes(f)}
 /* A PC is an entry of type PC, or any entry with the PC sub-part ticked. It is a CM PC when also marked CM level or To be done by CM. */
 function isPcEntry(a){return a.type==="PC"||hasFmt(a,"PC")||hasFmt(a,"Minister PC")||hasFmt(a,"CM PC")}
@@ -581,9 +606,10 @@ function isCmPc(a){return isPcEntry(a)&&(hasFmt(a,"CM level")||hasFmt(a,"CM PC")
 /* Switching between PC, CM PC and Event. CM PC is stored as the "CM level" value in formats, so existing Sheet rows keep working. */
 function typeOf(a){return isCmPc(a)?"CM PC":a.type}
 function typePatch(a,t){const rest=fmtRaw(a).filter(x=>fmtName(x)!=="CM level");
+  if(t==="Ad"){const p={type:"Ad",formats:rest.filter(x=>fmtName(x)!=="Print ad").join(", "),printAd:"None"};if(a.status==="To be done by CM")p.status="Pending";return p}
   if(t==="CM PC"){const p={formats:["CM level",...rest].join(", ")};if(!isCmPc(a))p.type="PC";return p}
   const p={type:t,formats:rest.join(", ")};if(a.status==="To be done by CM")p.status="Pending";return p}
-function matchPcf(a,f){return f==="all"||(f==="cm"?isCmPc(a):isPcEntry(a)&&!isCmPc(a))}
+function matchPcf(a,f){if(f==="ads")return adCount(a)>0;if(a.type==="Ad"&&f!=="all")return false;return f==="all"||(f==="cm"?isCmPc(a):isPcEntry(a)&&!isCmPc(a))}
 function pocList(a){return (a.poc||"").split(/[,&\/]+|\s+and\s+/i).map(s=>s.trim()).filter(Boolean)}
 function matchPoc(a){return !state.poc||pocList(a).some(x=>x.toLowerCase()===state.poc.toLowerCase())}
 function wkKey(a){return String(a.week||"").trim().toLowerCase()}
@@ -591,6 +617,8 @@ function matchWeek(a){return !state.weeks.length||state.weeks.includes(wkKey(a))
 function matchSt(a){const s=String(a.status||"").trim().toLowerCase();switch(state.stf){case"":return true;case"pending":return !s||s==="pending";case"done":return s==="done";case"cm":return s==="to be done by cm";case"dropped":return s==="dropped"}return true}
 function matchCf(a){return !state.cff||confOf(a)===state.cff}
 function visibleF(){return visible().filter(a=>matchSt(a)&&matchCf(a))}
+function calActs(){return visibleF().filter(a=>state.pcf!=="ads"||a.type==="Ad")}
+function setAd(a,i,ch){const L=adsOf(a);if(!L[i])return;Object.assign(L[i],ch);if(L[i].d==="")L.splice(i,1);patch(a.id,adsPatch(a,L))}
 function visible(withArchived){return state.acts.filter(a=>(withArchived||!isArchived(a))&&matchPoc(a)&&matchWeek(a)&&matchPcf(a,state.pcf))}
 /* Every .wkf picker (top bar and Data view) shows the same ticked target weeks. */
 function weekOrder(k){if(!k)return"99999";const s=weekSunday(k);if(s)return s;return (/^anytime/.test(k)?"99998-":"99990-")+k}
@@ -611,11 +639,11 @@ function drawPocFilter(){const s=document.getElementById("pocF"),seen=new Map();
   const names=[...seen.values()].sort((p,q)=>p.localeCompare(q)),key=names.join("|");if(s.dataset.key!==key){s.dataset.key=key;s.innerHTML=`<option value="">All POCs</option>`+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")}s.value=state.poc}
 function toggleFmt(a,f,on){const raw=fmtRaw(a),had=raw.find(x=>fmtName(x)===f),cur=raw.filter(x=>fmtName(x)!==f);if(on)cur.push(had||f);
   const p={formats:FORMATS.flatMap(F=>cur.filter(x=>fmtName(x)===F)).concat(cur.filter(x=>!FORMATS.includes(fmtName(x)))).join(", ")};
-  if(f==="Print ad"){if(on&&(!a.printAd||a.printAd==="None"))p.printAd="Size TBD";if(!on)p.printAd="None"}
+  if(f==="Print ad"){if(on&&!adsOf(a).length)p.printAd="Date TBD";if(!on)p.printAd="None"}
   return p}
 function fmtChips(a){return fmtList(a).filter(f=>f!=="CM level").map(f=>`<span class="fchip">${esc(FMT_SHORT[f]||f)}</span>`).join("")}
 function backlogPanel(){
-  const all=visibleF().filter(a=>!a.date);
+  const all=calActs().filter(a=>!a.date);
   const sectors=[...new Set(all.map(a=>a.sector).filter(Boolean))].sort();
   let list=all.filter(a=>(bl.closed||!isClosed(a))&&(!bl.sector||a.sector===bl.sector));
   const q=bl.q.trim().toLowerCase();if(q)list=list.filter(a=>[a.title,a.context,a.sector,a.poc,a.timing].join(" ").toLowerCase().includes(q));
@@ -627,7 +655,7 @@ function backlogPanel(){
    <label class="small"><input type="checkbox" id="blc" ${bl.closed?"checked":""}> Show done</label></div>`;
   const box=document.createElement("div");box.className="blist";let wk=null;
   list.forEach(a=>{const w=a.week||"No target week";if(w!==wk){wk=w;box.insertAdjacentHTML("beforeend",`<div class="blwk">${esc(w)}</div>`)}
-    const c=document.createElement("button");c.type="button";c.className="chip bl"+(a.type==="Event"?" ev":"")+(isCmPc(a)?" cmpc":"")+confCls(a)+(isClosed(a)?" closed inactive":"");c.dataset.id=a.id;
+    const c=document.createElement("button");c.type="button";c.className="chip bl"+(a.type==="Event"?" ev":"")+(a.type==="Ad"?" ad":"")+(isCmPc(a)?" cmpc":"")+confCls(a)+(isClosed(a)?" closed inactive":"");c.dataset.id=a.id;
     c.innerHTML=`<span class="ct">${esc(a.title||"Untitled")}</span><span class="cm">${typeTag(a)} ${esc([a.sector,a.poc].filter(Boolean).join(" · "))}</span>${a.timing?`<span class="cm">${esc(a.timing.split("\n")[0])}</span>`:""}<span class="fchips">${fmtChips(a)}</span>${doneBox(a)}`;
     c.ondblclick=e=>{e.stopPropagation();openEdit(a.id)};c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(a.id)}};
     wireDone(c,a);attachDrag(c,a.id);box.append(c)});
@@ -767,7 +795,7 @@ function quickRow(a){if(state.view!=="data")return false;const old=document.getE
 function dataRow(a){const tr=document.createElement("tr");if(isClosed(a))tr.className="inactive";else if(isCmPc(a))tr.className="cmpc";const p="r-"+a.id+"-";
     const inp=(f,t,ph)=>`<input type="${t||"text"}" id="${p}${f}" data-f="${f}" value="${esc(a[f])}" ${ph?`placeholder="${ph}"`:""}>`;
     const ta=(f,cls,rows,ph)=>`<textarea class="wrap ${cls||""}" rows="${rows}" id="${p}${f}" data-f="${f}" ${ph?`placeholder="${ph}"`:""}>${esc(a[f])}</textarea>`;
-    tr.innerHTML=`<td class="w-tp">${sel(p+"type",["PC","CM PC","Event"],typeOf(a),"tsel t-"+(typeOf(a)==="CM PC"?"cm":typeOf(a)==="Event"?"ev":"pc"))}<select id="${p}conf" class="csel${confCls(a)}" aria-label="Confirmed or tentative">${CONF.map(o=>`<option ${o===confOf(a)?"selected":""}>${o}</option>`).join("")}</select></td><td class="w-wk">${inp("week","text","e.g. 3rd week Nov")}</td><td class="w-date">${inp("date","date")}</td>
+    tr.innerHTML=`<td class="w-tp">${sel(p+"type",["PC","CM PC","Event","Ad"],typeOf(a),"tsel t-"+(typeOf(a)==="CM PC"?"cm":typeOf(a)==="Event"?"ev":typeOf(a)==="Ad"?"ad":"pc"))}<select id="${p}conf" class="csel${confCls(a)}" aria-label="Confirmed or tentative">${CONF.map(o=>`<option ${o===confOf(a)?"selected":""}>${o}</option>`).join("")}</select></td><td class="w-wk">${inp("week","text","e.g. 3rd week Nov")}</td><td class="w-date">${inp("date","date")}</td>
       <td class="w-title">${ta("title","",2)}</td><td class="w-desc">${ta("context","big",4,"Brief description")}</td>
       <td class="w-req">${reqHTML(a)}</td><td class="w-steps">${stepsHTML(a,p)}</td>
       <td class="w-st">${sel(p+"status",OVERALL.includes(a.status)||!a.status?["",...OVERALL]:["",a.status,...OVERALL],a.status||"")}</td>
@@ -845,7 +873,10 @@ function renderTvc(){
 function renderFollowups(){
   main.innerHTML="";const vw=document.createElement("div");vw.className="view";
   const acts=visibleF().filter(a=>state.stf==="dropped"||!/^dropped$/i.test(a.status||""));let doneN=0,evN=0;const items=[];
-  acts.forEach(a=>{const und=[];fmtRaw(a).forEach(x=>{const f=fmtName(x);if(f==="CM level")return;const d=rawDate(x),done=/\(done\)$/i.test(x);
+  acts.forEach(a=>{const und=[];
+    if(a.type==="Ad"){const done=isDoneSt(a);if(!a.date){if(!done){evN++;items.push({a,ev:true,und:["Ad release"],d:""})}return}if(done){doneN++;if(!state.fuDone)return}items.push({a,f:"Ad release",d:a.date,done,solo:true});return}
+    const AL=adsOf(a);AL.forEach((x,i)=>{if(x.done){doneN++;if(!state.fuDone)return}items.push({a,f:"Print ad",d:x.d,done:x.done,adI:i})});
+    fmtRaw(a).forEach(x=>{const f=fmtName(x);if(f==="CM level"||(f==="Print ad"&&AL.length))return;const d=rawDate(x),done=/\(done\)$/i.test(x);
       if(!d){if(!done)und.push(f);return}if(done){doneN++;if(!state.fuDone)return}items.push({a,f,d,done})});
     if(und.length){evN++;items.push({a,ev:true,und,d:a.date||""})}});
   items.sort((p,q)=>(p.d||"9999").localeCompare(q.d||"9999")||(p.a.title||"").localeCompare(q.a.title||"")||(p.ev?1:0)-(q.ev?1:0));
@@ -865,7 +896,9 @@ function renderFollowups(){
     const req=i.ev?`<div class="funo"><span>—</span><small>No date set: ${esc(i.und.map(fmtLabel).join(", "))}</small></div>`
       :`<div class="fureq"><label class="fuck" title="${i.done?"Done":"Mark done"}"><input type="checkbox" ${i.done?"checked":""}><span>${esc(fmtLabel(i.f))}</span></label><input type="date" value="${esc(i.d)}" aria-label="Date for ${esc(fmtLabel(i.f))}"></div>`;
     r.innerHTML=`<div class="fud">${first?esc(lab):""}</div>${evc}${req}`;
-    if(!i.ev){r.querySelector(".fuck input").onchange=e=>{const on=e.target.checked;patch(i.a.id,setFmtDone(i.a,i.f,on));toast(`${fmtLabel(i.f)} ${on?"marked done":"reopened"}`,()=>{const x=state.acts.find(y=>y.id===i.a.id);if(x)patch(x.id,setFmtDone(x,i.f,!on))})};
+    if(i.solo){r.querySelector(".fuck input").onchange=()=>toggleDone(i.a.id);r.querySelector("input[type=date]").onchange=e=>patch(i.a.id,{date:e.target.value})}
+    else if(i.adI!=null){r.querySelector(".fuck input").onchange=e=>{const on=e.target.checked;setAd(i.a,i.adI,{done:on});toast(on?"Ad marked released":"Ad reopened")};r.querySelector("input[type=date]").onchange=e=>setAd(i.a,i.adI,{d:e.target.value})}
+    else if(!i.ev){r.querySelector(".fuck input").onchange=e=>{const on=e.target.checked;patch(i.a.id,setFmtDone(i.a,i.f,on));toast(`${fmtLabel(i.f)} ${on?"marked done":"reopened"}`,()=>{const x=state.acts.find(y=>y.id===i.a.id);if(x)patch(x.id,setFmtDone(x,i.f,!on))})};
       r.querySelector("input[type=date]").onchange=e=>patch(i.a.id,setFmtDate(i.a,i.f,e.target.value))}
     r.querySelector(".pt").onclick=()=>openEdit(i.a.id);tbl.append(r)});
   if(items.length)vw.append(tbl);
@@ -904,7 +937,7 @@ function renderPending(){
 /* ---------- Entry dialog ---------- */
 const dlg=document.getElementById("dlg"),body=document.getElementById("dlgBody");
 let openId=null,isNew=false,draft=null;
-function openNew(date){if(!cfg)return;draft=blank("PC",date);if(state.pcf==="cm")draft.formats="CM level";isNew=true;openId=null;drawDialog();dlg.showModal();setTimeout(()=>{const t=document.getElementById("fTitle");t&&t.focus()},30)}
+function openNew(date){if(!cfg)return;draft=blank(state.pcf==="ads"?"Ad":"PC",date);if(state.pcf==="cm")draft.formats="CM level";isNew=true;openId=null;drawDialog();dlg.showModal();setTimeout(()=>{const t=document.getElementById("fTitle");t&&t.focus()},30)}
 function openEdit(id){if(!state.acts.find(x=>x.id===id))return;isNew=false;openId=id;draft=null;drawDialog();if(!dlg.open)dlg.showModal()}
 function cur(){return isNew?draft:state.acts.find(x=>x.id===openId)}
 function setField(k,val){if(isNew){draft[k]=val;if(k==="type"||k==="printAd"||ITEMS.some(i=>i.k===k))drawDialog();return}patch(openId,{[k]:val});drawDialog()}
@@ -914,15 +947,14 @@ function drawDialog(){
   applicable(a).forEach(it=>{if(it.phase!==phase){phase=it.phase;items+=`<div class="phase">${phase}</div>`}
     const s=stateOf(a,it);
     items+=`<div class="srow"><div class="sl">${esc(it.label)}<small>${it.owner?esc(it.owner)+" · ":""}${it.off===0?"on the day":it.off<0?"before the day":"day after"}${s==="late"?' · <span class="lateword">overdue</span>':""}</small></div>${sel("s-"+it.k,it.opts,v(a,it),"s-"+s)}${it.link?`<div class="lk"><input type="text" id="l-${it.k}" placeholder="Paste report link or reference" value="${esc(a[it.link]||"")}"></div>`:""}</div>`});
-  body.innerHTML=`<div class="dhd"><div class="typesw" role="group" aria-label="Type"><button type="button" data-t="PC" aria-pressed="${typeOf(a)==="PC"}">PC</button><button type="button" data-t="CM PC" aria-pressed="${typeOf(a)==="CM PC"}">CM PC</button><button type="button" data-t="Event" aria-pressed="${typeOf(a)==="Event"}">Event</button></div><div style="display:flex;gap:8px">${isNew?"":`<button class="btn sm ${isDoneSt(a)?"":"doneb"}" type="button" id="dDone">${isDoneSt(a)?"Reopen":"Mark as Done"}</button>`}<button class="btn sm" type="button" id="dClose">Close</button></div></div>
+  body.innerHTML=`<div class="dhd"><div class="typesw" role="group" aria-label="Type"><button type="button" data-t="PC" aria-pressed="${typeOf(a)==="PC"}">PC</button><button type="button" data-t="CM PC" aria-pressed="${typeOf(a)==="CM PC"}">CM PC</button><button type="button" data-t="Event" aria-pressed="${typeOf(a)==="Event"}">Event</button><button type="button" data-t="Ad" aria-pressed="${a.type==="Ad"}">Ad</button></div><div style="display:flex;gap:8px">${isNew?"":`<button class="btn sm ${isDoneSt(a)?"":"doneb"}" type="button" id="dDone">${isDoneSt(a)?"Reopen":"Mark as Done"}</button>`}<button class="btn sm" type="button" id="dClose">Close</button></div></div>
   <div class="form">
-    <label class="full">Heading<input type="text" class="title-in" id="fTitle" value="${esc(a.title)}" placeholder="${a.type==="PC"?"What is the PC about":"Event name"}"></label>
-    <label title="Leave empty to keep it in the To schedule list">Date (optional)<input type="date" id="fDate" value="${a.date||""}"></label>
+    <label class="full">Heading<input type="text" class="title-in" id="fTitle" value="${esc(a.title)}" placeholder="${a.type==="PC"?"What is the PC about":a.type==="Ad"?"What is the ad about":"Event name"}"></label>
+    <label title="Leave empty to keep it in the To schedule list">${a.type==="Ad"?"Release date":"Date"} (optional)<input type="date" id="fDate" value="${a.date||""}"></label>
     <label>Confirmed / Tentative<select id="fTime">${CONF.map(o=>`<option value="${o}" ${o===confOf(a)?"selected":""}>${o}</option>`).join("")}</select></label>
     <label>Minister / Department<input type="text" id="fMin" value="${esc(a.minister)}"></label>
     <label>Venue<input type="text" id="fVenue" value="${esc(a.venue)}"></label>
     <label>District<input type="text" id="fDist" value="${esc(a.district)}"></label>
-    <label>Print ad<select id="fAd">${ADS.map(o=>`<option ${o===(a.printAd||"None")?"selected":""}>${o}</option>`).join("")}</select></label>
     <label class="full">${a.type==="Event"?"When, where, context":"Context"}<textarea id="fCtx">${esc(a.context)}</textarea></label>
     <label>Sector<input type="text" id="fSec" value="${esc(a.sector)}"></label>
     <label>POC<input type="text" id="fPoc" value="${esc(a.poc)}"></label>
@@ -930,26 +962,34 @@ function drawDialog(){
     <label>Target week<input type="text" id="fWk" value="${esc(a.week)}" placeholder="e.g. 2nd week Nov"></label>
     <label class="full">Timing note<textarea id="fTim" style="min-height:40px">${esc(a.timing)}</textarea></label>
   </div>
-  <div class="subparts"><div class="phase">What this activity needs</div>
+  ${a.type==="Ad"?"":`<div class="subparts"><div class="phase">Print ads for this ${a.type==="Event"?"event":"PC"}</div>
+    <div class="adlist">${adsOf(a).map((x,i)=>`<div class="adrow${x.done?" done":""}"><input type="date" data-ai="${i}" value="${esc(x.d)}" aria-label="Release date"><label><input type="checkbox" data-ar="${i}" ${x.done?"checked":""}> Released</label><button type="button" class="x" data-ax="${i}">Remove</button></div>`).join("")||`<div class="small muted">No print ads yet.</div>`}</div>
+    <div class="adrow"><input type="date" id="adNew" aria-label="New ad release date"><button type="button" class="btn sm" id="adAdd">+ Add ad</button></div>
+    <div class="small muted">Each ad shows on the calendar on its release date (Ads filter) and in Follow-ups.</div></div>`}
+  ${a.type==="Ad"?"":`<div class="subparts"><div class="phase">What this activity needs</div>
     <div class="sp" role="group" aria-label="What this activity needs">${FORMATS.map((f,i)=>`<button type="button" class="spb" id="sp-${i}" data-f="${esc(f)}" aria-pressed="${hasFmt(a,f)}"><span class="tick" aria-hidden="true"></span>${esc(f)}</button>`).join("")}</div>
-    <div class="small muted">Tap to switch each one on or off. Print ad also sets the Print ad field above. <button class="x" type="button" id="dOpts">Edit option list</button></div>
-    ${fmtList(a).filter(f=>f!=="CM level").length?`<div class="rqdates">${[...new Set(fmtList(a).filter(f=>f!=="CM level"))].map((f,i)=>`<label>${esc(fmtLabel(f))}<input type="date" id="rqd-${i}" data-f="${esc(f)}" value="${esc(fmtDate(a,f))}"></label>`).join("")}</div><div class="small muted">Dates for each requirement show in the Follow-ups tab.</div>`:""}</div>
+    <div class="small muted">Tap to switch each one on or off. <button class="x" type="button" id="dOpts">Edit option list</button></div>
+    ${fmtList(a).filter(f=>f!=="CM level"&&f!=="Print ad").length?`<div class="rqdates">${[...new Set(fmtList(a).filter(f=>f!=="CM level"&&f!=="Print ad"))].map((f,i)=>`<label>${esc(fmtLabel(f))}<input type="date" id="rqd-${i}" data-f="${esc(f)}" value="${esc(fmtDate(a,f))}"></label>`).join("")}</div><div class="small muted">Dates for each requirement show in the Follow-ups tab.</div>`:""}</div>`}
   <div>${items}</div>
   <div class="subparts"><div class="phase">Next steps</div><div id="dSteps">${stepsHTML(a,"d-")}</div></div>
   <div class="form"><label class="full">Remarks<textarea id="fRem">${esc(splitRem(a.remarks).rem)}</textarea></label></div>
   <div class="foot">${isNew?`<span class="small muted">You can change everything later.</span><button class="btn primary" type="button" id="dSave">Add to calendar</button>`:`<button class="btn sm" type="button" id="dDel">Delete</button><span class="small muted">Changes save as you go.</span>`}</div><div id="cf"></div>`;
   body.querySelector("#dClose").onclick=()=>dlg.close();
   const dDone=body.querySelector("#dDone");if(dDone)dDone.onclick=()=>toggleDone(openId);
-  body.querySelector("#dOpts").onclick=()=>openOptions();
+  const dO=body.querySelector("#dOpts");if(dO)dO.onclick=()=>openOptions();
+  const adApply=L=>{const p=adsPatch(cur(),L);if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()};
+  body.querySelectorAll("[data-ai]").forEach(el=>el.onchange=()=>{const L=adsOf(cur());const i=+el.dataset.ai;if(el.value)L[i].d=el.value;else L.splice(i,1);adApply(L)});
+  body.querySelectorAll("[data-ar]").forEach(el=>el.onchange=()=>{const L=adsOf(cur());L[+el.dataset.ar].done=el.checked;adApply(L)});
+  body.querySelectorAll("[data-ax]").forEach(el=>el.onclick=()=>{const L=adsOf(cur());L.splice(+el.dataset.ax,1);adApply(L)});
+  const adAdd=body.querySelector("#adAdd");if(adAdd)adAdd.onclick=()=>{const v2=body.querySelector("#adNew").value;if(!v2){body.querySelector("#adNew").focus();return}adApply([...adsOf(cur()),{d:v2,done:false}])};
   body.querySelectorAll(".rqdates input").forEach(el=>el.onchange=()=>{const p=setFmtDate(cur(),el.dataset.f,el.value);if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()});
   body.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const p=typePatch(cur(),b.dataset.t);if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()});
-  const map={fTitle:"title",fDate:"date",fTime:"time",fMin:"minister",fVenue:"venue",fDist:"district",fAd:"printAd",fCtx:"context",fRem:"remarks",fSec:"sector",fPoc:"poc",fSt:"status",fWk:"week",fTim:"timing"};
+  const map={fTitle:"title",fDate:"date",fTime:"time",fMin:"minister",fVenue:"venue",fDist:"district",fCtx:"context",fRem:"remarks",fSec:"sector",fPoc:"poc",fSt:"status",fWk:"week",fTim:"timing"};
   const remJoin=(k,val)=>k==="remarks"?joinRem(val,splitRem(cur().remarks).steps):val;
   Object.entries(map).forEach(([id,k])=>{const el=body.querySelector("#"+id);el.addEventListener("change",()=>setField(k,remJoin(k,el.value.trim())))});
   wireSteps(body.querySelector("#dSteps"),cur,q=>{if(isNew)Object.assign(draft,q);else patch(openId,q);drawDialog()});
   body.querySelectorAll(".spb").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";const p=toggleFmt(cur(),b.dataset.f,on);
     if(isNew){Object.assign(draft,p);drawDialog()}else{patch(openId,p);drawDialog()}const n=document.getElementById(b.id);n&&n.focus()});
-  body.querySelector("#fAd").addEventListener("change",e=>{const a2=cur();const want=e.target.value!=="None";if(want!==hasFmt(a2,"Print ad")){const p=toggleFmt(a2,"Print ad",want);delete p.printAd;if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()}});
   applicable(a).forEach(it=>{body.querySelector("#s-"+it.k).onchange=e=>setField(it.k,e.target.value);if(it.link)body.querySelector("#l-"+it.k).onchange=e=>setField(it.link,e.target.value.trim())});
   if(isNew)body.querySelector("#dSave").onclick=()=>{Object.entries(map).forEach(([id,k])=>draft[k]=remJoin(k,body.querySelector("#"+id).value.trim()));
     if(!draft.title){const t=body.querySelector("#fTitle");t.focus();t.placeholder="Add a heading first";return}
@@ -983,7 +1023,7 @@ document.getElementById("btnShare").onclick=async()=>{if(!cfg){toast("Connect to
   try{await navigator.clipboard.writeText(link);toast("Team link copied. Anyone with it can view and edit.")}catch(e){prompt("Copy this team link:",link)}};
 function exportExcel(){
   if(typeof XLSX==="undefined"){toast("The Excel library did not load. Reload the page and try again.");return}
-  const rows=state.acts.slice().sort((p,q)=>(p.date+(p.time||"")).localeCompare(q.date+(q.time||""))).map(a=>{const r={"Date":a.date||"To schedule","Day":a.date?parse(a.date).toLocaleDateString("en-IN",{weekday:"short"}):"","Confirmed / Tentative":confOf(a),"Type":a.type,"Heading":a.title,"Sector":a.sector||"","POC":a.poc||"","Overall status":a.status||"","Target week":a.week||"","Timing note":a.timing||"","Suggested formats":a.formats||"","Minister / Department":a.minister||"","Venue":a.venue||"","District":a.district||"","Context":a.context||"","Print ad":a.printAd||"None"};
+  const rows=state.acts.slice().sort((p,q)=>(p.date+(p.time||"")).localeCompare(q.date+(q.time||""))).map(a=>{const r={"Date":a.date||"To schedule","Day":a.date?parse(a.date).toLocaleDateString("en-IN",{weekday:"short"}):"","Confirmed / Tentative":confOf(a),"Type":a.type,"Heading":a.title,"Sector":a.sector||"","POC":a.poc||"","Overall status":a.status||"","Target week":a.week||"","Timing note":a.timing||"","Suggested formats":a.formats||"","Minister / Department":a.minister||"","Venue":a.venue||"","District":a.district||"","Context":a.context||"","Print ad":a.type==="Ad"?"":adsText(a)};
     ITEMS.forEach(it=>{r[it.label+(it.owner?" ("+it.owner+")":"")]=it.when(a)?(OPT_LABEL[v(a,it)]||v(a,it)):"n/a";if(it.link)r[it.label+" link"]=a[it.link]||""});const sr=splitRem(a.remarks);r["Next steps"]=sr.steps.map(s=>(s.done?"[done] ":"[ ] ")+s.text).join("\n");r["Remarks"]=sr.rem;return r});
   const wb=XLSX.utils.book_new();const ws=rows.length?XLSX.utils.json_to_sheet(rows):XLSX.utils.aoa_to_sheet([["No entries yet"]]);
   const rg=ws["!ref"]&&XLSX.utils.decode_range(ws["!ref"]);if(rg)ws["!cols"]=Array.from({length:rg.e.c+1},()=>({wch:20}));
