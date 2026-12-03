@@ -553,6 +553,8 @@ function renderCal(){
       c.innerHTML=`<span class="ct">${esc(a.title||"Untitled")}</span><span class="cm"><span class="tag ad">Ad</span> for ${a.type==="Event"?"event":isCmPc(a)?"CM PC":"PC"}${a.date&&a.date!==d?" on "+fmt(a.date,{day:"numeric",month:"short"}):""}</span><span class="dn${done?" on":""}" title="${done?"Mark not released":"Mark released"}">✓</span>`;
       c.ondblclick=e=>{e.stopPropagation();openEdit(a.id)};c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(a.id)}};
       const dn=c.querySelector(".dn");dn.ondblclick=e=>e.stopPropagation();dn.onclick=e=>{e.preventDefault();e.stopPropagation();setAd(a,i,{done:!done});toast(done?"Ad marked not released":"Ad marked released")};
+      attachDrag(c,a.id,to=>{if(to===d)return;const L=adsOf(state.acts.find(y=>y.id===a.id)||a);const j=L.findIndex(y=>y.d===d&&y.done===done);if(j<0)return;setAd(state.acts.find(y=>y.id===a.id),j,{d:to});
+        toast(`Moved the ad for “${a.title||"Untitled"}” to ${fmt(to,{weekday:"short",day:"numeric",month:"short"})}`,()=>{const b=state.acts.find(y=>y.id===a.id);const M=adsOf(b);const k=M.findIndex(y=>y.d===to);if(k>=0)setAd(b,k,{d})})});
       cell.append(c)});
     const wkItems=(byWk[ds]||[]).sort((p,q)=>isClosed(p)-isClosed(q)||isCmPc(q)-isCmPc(p)||(p.sector||"").localeCompare(q.sector||""));
     if(wkItems.length){cell.insertAdjacentHTML("beforeend",`<div class="wkh">${esc(wkItems[0].week)} · ${wkItems.length}</div>`);
@@ -671,9 +673,9 @@ function wireBacklog(){
 /* ---------- Drag to move (mouse, pen and touch) ---------- */
 const touchOnly=matchMedia("(hover:none)").matches;
 let drag=null,suppressClick=false;
-function attachDrag(el,id){
-  el.addEventListener("pointerdown",e=>{if(e.button>0)return;
-    const st={id,el,x:e.clientX,y:e.clientY,pid:e.pointerId,active:false,touch:e.pointerType==="touch",timer:null};
+function attachDrag(el,id,onDrop){
+  el.addEventListener("pointerdown",e=>{if(e.button>0||e.target.closest(".dn"))return;
+    const st={id,el,onDrop,x:e.clientX,y:e.clientY,pid:e.pointerId,active:false,touch:e.pointerType==="touch",timer:null};
     if(st.touch)st.timer=setTimeout(()=>begin(st,st.x,st.y),380);drag=st});
   el.addEventListener("click",e=>{if(suppressClick){suppressClick=false;e.preventDefault();return}if(touchOnly)openEdit(id)});
 }
@@ -692,6 +694,7 @@ document.addEventListener("touchmove",e=>{if(drag&&drag.active)e.preventDefault(
 function endDrag(e){if(!drag||(e&&e.pointerId!==drag.pid))return;clearTimeout(drag.timer);const st=drag;drag=null;if(!st.active)return;
   suppressClick=true;setTimeout(()=>suppressClick=false,300);st.el.classList.remove("dragging");st.ghost&&st.ghost.remove();
   document.querySelectorAll(".day.drop").forEach(n=>n.classList.remove("drop"));
+  if(st.onDrop){if(st.over)st.onDrop(st.over);return}
   const a=state.acts.find(x=>x.id===st.id);
   if(a&&st.over!=null&&st.over!==(a.date||"")){const old=a.date||"";patch(a.id,{date:st.over});
     toast(st.over?`${old?"Moved":"Scheduled"} “${a.title||"Untitled"}” on ${fmt(st.over,{weekday:"short",day:"numeric",month:"short"})}`:`Moved “${a.title||"Untitled"}” back to To schedule`,()=>patch(a.id,{date:old}))}}
