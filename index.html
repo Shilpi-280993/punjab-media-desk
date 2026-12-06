@@ -112,7 +112,8 @@ select.csel{display:block;margin-top:4px;font-size:.75rem;padding:2px 4px;width:
 .chip.ad{border-left-color:var(--ad);background:var(--ad-bg)} .chip.wk.ad,.chip.bl.ad{border-left-color:var(--ad)} .tag.ad{background:var(--ad);color:#fff}
 .chip.adl .ct{font-size:.8rem} .chip.adl .cm{font-size:.7rem}
 .typesw button[data-t="Ad"][aria-pressed="true"]{background:var(--ad);color:#fff} select.tsel.t-ad{background:var(--ad-bg);color:var(--ad);border-color:var(--ad)}
-.adlist{display:grid;gap:6px;margin:6px 0} .adrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .adrow input[type=date]{width:auto} .adrow label{display:flex;gap:6px;align-items:center;font-weight:600} .adrow label input{width:auto;margin:0} .adrow.done input[type=date]{color:var(--muted)}
+.adlist{display:grid;gap:6px;margin:6px 0} .adsteps{display:flex;gap:12px;flex-wrap:wrap;width:100%;padding-left:2px} .adsteps label{display:flex;gap:5px;align-items:center;font-weight:500;font-size:.85rem} .adsteps label input{width:auto;margin:0} .adsteps small{color:var(--muted)}
+.chip.task{border-left-style:dashed;background:transparent} .chip.task .ct{font-size:.78rem} .adrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .adrow input[type=date]{width:auto} .adrow label{display:flex;gap:6px;align-items:center;font-weight:600} .adrow label input{width:auto;margin:0} .adrow.done input[type=date]{color:var(--muted)}
 .chip.late{border-color:var(--late);border-left-color:var(--late)}
 .chip:hover{filter:brightness(.98);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .chip .ct{padding-right:20px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
@@ -383,7 +384,11 @@ function dflt(it){return it.opts===LIVE3?"Not needed":"Pending"}
 function v(a,it){return a[it.k]||dflt(it)}
 function applicable(a){return a.type==="Ad"?[]:ITEMS.filter(i=>i.when(a))}
 /* Print ads of a PC/event live in the Print ad column as release dates: "2026-12-03; 2026-12-05 (released)". */
-function adsOf(a){if(a.type==="Ad")return [];const L=[];String(a.printAd||"").replace(/(\d{4}-\d{2}-\d{2})(\s*\(released\))?/g,(m,d,r)=>{L.push({d,done:!!r})});
+/* Prep tasks before every ad release date t: AT Team t-4, Department file t-2, DIPR approval t-1. Ticks are stored next to the date, e.g. "2026-12-09 [AT DEPT]". */
+const AD_STEPS=[{k:"AT",label:"AT Team",off:-4},{k:"DEPT",label:"Department file",off:-2},{k:"DIPR",label:"DIPR approval",off:-1}];
+const stepsIn=s=>String(s||"").split(/\s+/).filter(k=>AD_STEPS.some(x=>x.k===k));
+const stepsStr=L=>L&&L.length?" ["+AD_STEPS.filter(x=>L.includes(x.k)).map(x=>x.k).join(" ")+"]":"";
+function adsOf(a){if(a.type==="Ad")return [];const L=[];String(a.printAd||"").replace(/(\d{4}-\d{2}-\d{2})(?:\s*\[([^\]]*)\])?(\s*\(released\))?/g,(m,d,st,r)=>{L.push({d,steps:stepsIn(st),done:!!r})});
   if(!L.length){const x=fmtRaw(a).find(y=>fmtName(y)==="Print ad");const d=x&&rawDate(x);if(d)L.push({d,done:/\(done\)$/i.test(x)})}
   return L.sort((p,q)=>p.d.localeCompare(q.d))}
 function adsPatch(a,L){L=L.filter(x=>x.d).sort((p,q)=>p.d.localeCompare(q.d));
@@ -391,7 +396,7 @@ function adsPatch(a,L){L=L.filter(x=>x.d).sort((p,q)=>p.d.localeCompare(q.d));
   const want=L.length>0||hasFmt(a,"Print ad");const allDone=L.length>0&&L.every(x=>x.done);
   if(want)raw.push("Print ad"+(allDone?" (done)":""));
   const f=FORMATS.flatMap(F=>raw.filter(x=>fmtName(x)===F)).concat(raw.filter(x=>!FORMATS.includes(fmtName(x))));
-  return {printAd:L.length?L.map(x=>x.d+(x.done?" (released)":"")).join("; "):(want?"Date TBD":"None"),formats:f.join(", ")}}
+  return {printAd:L.length?L.map(x=>x.d+stepsStr(x.steps)+(x.done?" (released)":"")).join("; "):(want?"Date TBD":"None"),formats:f.join(", ")}}
 function adsText(a){const L=adsOf(a);return L.length?L.map(x=>fmt(x.d,{day:"numeric",month:"short"})+(x.done?" (released)":"")).join(", "):(hasFmt(a,"Print ad")?"Date TBD":"None")}
 function adCount(a){return a.type==="Ad"?1:adsOf(a).length}
 function isArchived(a){return /^archived$/i.test(a.status||"")}
@@ -532,6 +537,7 @@ function renderCal(){
   const wrap=document.createElement("div");wrap.className="calwrap";const cal=document.createElement("div");cal.className="cal";
   ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>cal.insertAdjacentHTML("beforeend",`<div class="dow">${d}</div>`));
   const start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const taskChips=state.pcf==="ads"?visibleF().flatMap(adTasks):[];
   const adChips=state.pcf==="minister"||state.pcf==="cm"||state.pcf==="all"||state.pcf==="ads"?visibleF().filter(a=>a.type!=="Ad").flatMap(a=>adsOf(a).map((x,i)=>({a,d:x.d,done:x.done,i}))):[];
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);const ds=iso(d);if(i>=35&&d.getMonth()!==m-1)break;
@@ -555,6 +561,14 @@ function renderCal(){
       const dn=c.querySelector(".dn");dn.ondblclick=e=>e.stopPropagation();dn.onclick=e=>{e.preventDefault();e.stopPropagation();setAd(a,i,{done:!done});toast(done?"Ad marked not released":"Ad marked released")};
       attachDrag(c,a.id,to=>{if(to===d)return;const L=adsOf(state.acts.find(y=>y.id===a.id)||a);const j=L.findIndex(y=>y.d===d&&y.done===done);if(j<0)return;setAd(state.acts.find(y=>y.id===a.id),j,{d:to});
         toast(`Moved the ad for “${a.title||"Untitled"}” to ${fmt(to,{weekday:"short",day:"numeric",month:"short"})}`,()=>{const b=state.acts.find(y=>y.id===a.id);const M=adsOf(b);const k=M.findIndex(y=>y.d===to);if(k>=0)setAd(b,k,{d})})});
+      cell.append(c)});
+    taskChips.filter(t=>t.d===ds).forEach(t=>{
+      const c=document.createElement("button");c.type="button";c.className="chip ad task"+(t.done?" inactive":"")+(!t.done&&t.d<TODAY?" late":"");
+      c.title=`${t.s.label} for the ad on ${fmt(t.adD,{day:"numeric",month:"short"})}. Double-click to open.`;
+      c.innerHTML=`<span class="ct">${esc(t.s.label)}</span><span class="cm">for ad on ${fmt(t.adD,{day:"numeric",month:"short"})}: ${esc(t.a.title||"Untitled")}</span><span class="dn${t.done?" on":""}" title="${t.done?"Reopen":"Mark done"}">✓</span>`;
+      c.ondblclick=e=>{e.stopPropagation();openEdit(t.a.id)};c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(t.a.id)}};
+      const dn=c.querySelector(".dn");dn.ondblclick=e=>e.stopPropagation();dn.onclick=e=>{e.preventDefault();e.stopPropagation();setTask(t,!t.done);toast(`${t.s.label} ${t.done?"reopened":"marked done"}`)};
+      attachDrag(c,t.a.id,to=>{if(to===t.d)return;const nd=moveTaskTo(t,to);toast(`Moved the ad to ${fmt(nd,{weekday:"short",day:"numeric",month:"short"})}; its tasks moved with it`)});
       cell.append(c)});
     const wkItems=(byWk[ds]||[]).sort((p,q)=>isClosed(p)-isClosed(q)||isCmPc(q)-isCmPc(p)||(p.sector||"").localeCompare(q.sector||""));
     if(wkItems.length){cell.insertAdjacentHTML("beforeend",`<div class="wkh">${esc(wkItems[0].week)} · ${wkItems.length}</div>`);
@@ -620,6 +634,16 @@ function matchSt(a){const s=String(a.status||"").trim().toLowerCase();switch(sta
 function matchCf(a){return !state.cff||confOf(a)===state.cff}
 function visibleF(){return visible().filter(a=>matchSt(a)&&matchCf(a))}
 function calActs(){return visibleF().filter(a=>state.pcf!=="ads"||a.type==="Ad")}
+function adRowSteps(a){const m=String(a.printAd||"").match(/\[([^\]]*)\]/);return stepsIn(m&&m[1])}
+/* Every prep task, worked out from the ad dates, so tasks move whenever an ad is added or moved. */
+function adTasks(a){const T=[];
+  if(a.type==="Ad"){if(!a.date)return T;const st=adRowSteps(a),rel=isDoneSt(a);AD_STEPS.forEach(s=>T.push({a,s,adD:a.date,d:addDays(a.date,s.off),done:rel||st.includes(s.k),solo:true}));return T}
+  adsOf(a).forEach((x,i)=>AD_STEPS.forEach(s=>T.push({a,s,adI:i,adD:x.d,d:addDays(x.d,s.off),done:x.done||x.steps.includes(s.k)})));return T}
+function setTask(t,on){const a=state.acts.find(y=>y.id===t.a.id)||t.a;
+  if(t.solo){const st=adRowSteps(a).filter(k=>k!==t.s.k);if(on)st.push(t.s.k);patch(a.id,{printAd:st.length?stepsStr(st).trim():"None"});return}
+  const L=adsOf(a);const x=L[t.adI];if(!x)return;x.steps=x.steps.filter(k=>k!==t.s.k);if(on)x.steps.push(t.s.k);patch(a.id,adsPatch(a,L))}
+/* Moving a task's date moves its ad by the same number of days, so the other tasks follow. */
+function moveTaskTo(t,to){if(!to)return;const nd=addDays(to,-t.s.off);const a=state.acts.find(y=>y.id===t.a.id)||t.a;if(t.solo)patch(a.id,{date:nd});else setAd(a,t.adI,{d:nd});return nd}
 function setAd(a,i,ch){const L=adsOf(a);if(!L[i])return;Object.assign(L[i],ch);if(L[i].d==="")L.splice(i,1);patch(a.id,adsPatch(a,L))}
 function visible(withArchived){return state.acts.filter(a=>(withArchived||!isArchived(a))&&matchPoc(a)&&matchWeek(a)&&matchPcf(a,state.pcf))}
 /* Every .wkf picker (top bar and Data view) shows the same ticked target weeks. */
@@ -877,8 +901,8 @@ function renderFollowups(){
   main.innerHTML="";const vw=document.createElement("div");vw.className="view";
   const acts=visibleF().filter(a=>state.stf==="dropped"||!/^dropped$/i.test(a.status||""));let doneN=0,evN=0;const items=[];
   acts.forEach(a=>{const und=[];
-    if(a.type==="Ad"){const done=isDoneSt(a);if(!a.date){if(!done){evN++;items.push({a,ev:true,und:["Ad release"],d:""})}return}if(done){doneN++;if(!state.fuDone)return}items.push({a,f:"Ad release",d:a.date,done,solo:true});return}
-    const AL=adsOf(a);AL.forEach((x,i)=>{if(x.done){doneN++;if(!state.fuDone)return}items.push({a,f:"Print ad",d:x.d,done:x.done,adI:i})});
+    if(a.type==="Ad"){const done=isDoneSt(a);if(!a.date){if(!done){evN++;items.push({a,ev:true,und:["Ad release"],d:""})}return}adTasks(a).forEach(t=>{if(t.done){doneN++;if(!state.fuDone)return}items.push({a,f:t.s.label,d:t.d,done:t.done,task:t})});if(done){doneN++;if(!state.fuDone)return}items.push({a,f:"Ad release",d:a.date,done,solo:true});return}
+    const AL=adsOf(a);adTasks(a).forEach(t=>{if(t.done){doneN++;if(!state.fuDone)return}items.push({a,f:t.s.label,d:t.d,done:t.done,task:t})});AL.forEach((x,i)=>{if(x.done){doneN++;if(!state.fuDone)return}items.push({a,f:"Print ad",d:x.d,done:x.done,adI:i})});
     fmtRaw(a).forEach(x=>{const f=fmtName(x);if(f==="CM level"||(f==="Print ad"&&AL.length))return;const d=rawDate(x),done=/\(done\)$/i.test(x);
       if(!d){if(!done)und.push(f);return}if(done){doneN++;if(!state.fuDone)return}items.push({a,f,d,done})});
     if(und.length){evN++;items.push({a,ev:true,und,d:a.date||""})}});
@@ -895,11 +919,12 @@ function renderFollowups(){
     const late=!i.ev&&!i.done&&i.d&&i.d<TODAY;
     const lab=!i.d?(i.a.week||"No date"):(i.d===TODAY?"Today · ":i.d===tomorrow?"Tomorrow · ":"")+fmt(i.d,{weekday:"short",day:"numeric",month:"short"});
     const r=document.createElement("div");r.className="furow"+(first?" first":"")+(i.done?" done":"")+(late?" late":"")+(i.ev?" ev":"")+(i.d===TODAY?" today":"");
-    const evc=`<div class="pt"><b>${esc(i.a.title||"Untitled")}</b><small>${typeTag(i.a)} ${esc([i.a.sector,i.a.poc].filter(Boolean).join(" · "))}${!i.ev&&i.a.date&&i.a.date!==i.d?" · Event "+fmt(i.a.date,{day:"numeric",month:"short"}):""}</small></div>`;
+    const evc=`<div class="pt"><b>${esc(i.a.title||"Untitled")}</b><small>${typeTag(i.a)} ${esc([i.a.sector,i.a.poc].filter(Boolean).join(" · "))}${i.task?" · Ad on "+fmt(i.task.adD,{day:"numeric",month:"short"}):!i.ev&&i.a.date&&i.a.date!==i.d?" · Event "+fmt(i.a.date,{day:"numeric",month:"short"}):""}</small></div>`;
     const req=i.ev?`<div class="funo"><span>—</span><small>No date set: ${esc(i.und.map(fmtLabel).join(", "))}</small></div>`
       :`<div class="fureq"><label class="fuck" title="${i.done?"Done":"Mark done"}"><input type="checkbox" ${i.done?"checked":""}><span>${esc(fmtLabel(i.f))}</span></label><input type="date" value="${esc(i.d)}" aria-label="Date for ${esc(fmtLabel(i.f))}"></div>`;
     r.innerHTML=`<div class="fud">${first?esc(lab):""}</div>${evc}${req}`;
-    if(i.solo){r.querySelector(".fuck input").onchange=()=>toggleDone(i.a.id);r.querySelector("input[type=date]").onchange=e=>patch(i.a.id,{date:e.target.value})}
+    if(i.task){r.querySelector(".fuck input").onchange=e=>{setTask(i.task,e.target.checked);toast(`${i.f} ${e.target.checked?"marked done":"reopened"}`)};r.querySelector("input[type=date]").onchange=e=>{const nd=moveTaskTo(i.task,e.target.value);if(nd)toast(`Moved the ad to ${fmt(nd,{weekday:"short",day:"numeric",month:"short"})}; its tasks moved with it`)}}
+    else if(i.solo){r.querySelector(".fuck input").onchange=()=>toggleDone(i.a.id);r.querySelector("input[type=date]").onchange=e=>patch(i.a.id,{date:e.target.value})}
     else if(i.adI!=null){r.querySelector(".fuck input").onchange=e=>{const on=e.target.checked;setAd(i.a,i.adI,{done:on});toast(on?"Ad marked released":"Ad reopened")};r.querySelector("input[type=date]").onchange=e=>setAd(i.a,i.adI,{d:e.target.value})}
     else if(!i.ev){r.querySelector(".fuck input").onchange=e=>{const on=e.target.checked;patch(i.a.id,setFmtDone(i.a,i.f,on));toast(`${fmtLabel(i.f)} ${on?"marked done":"reopened"}`,()=>{const x=state.acts.find(y=>y.id===i.a.id);if(x)patch(x.id,setFmtDone(x,i.f,!on))})};
       r.querySelector("input[type=date]").onchange=e=>patch(i.a.id,setFmtDate(i.a,i.f,e.target.value))}
@@ -966,9 +991,10 @@ function drawDialog(){
     <label class="full">Timing note<textarea id="fTim" style="min-height:40px">${esc(a.timing)}</textarea></label>
   </div>
   ${a.type==="Ad"?"":`<div class="subparts"><div class="phase">Print ads for this ${a.type==="Event"?"event":"PC"}</div>
-    <div class="adlist">${adsOf(a).map((x,i)=>`<div class="adrow${x.done?" done":""}"><input type="date" data-ai="${i}" value="${esc(x.d)}" aria-label="Release date"><label><input type="checkbox" data-ar="${i}" ${x.done?"checked":""}> Released</label><button type="button" class="x" data-ax="${i}">Remove</button></div>`).join("")||`<div class="small muted">No print ads yet.</div>`}</div>
+    <div class="adlist">${adsOf(a).map((x,i)=>`<div class="adrow${x.done?" done":""}"><input type="date" data-ai="${i}" value="${esc(x.d)}" aria-label="Release date"><label><input type="checkbox" data-ar="${i}" ${x.done?"checked":""}> Released</label><button type="button" class="x" data-ax="${i}">Remove</button><div class="adsteps">${AD_STEPS.map(st=>`<label title="${esc(st.label)}: ${-st.off} day${st.off===-1?"":"s"} before"><input type="checkbox" data-as="${i}:${st.k}" ${x.done||x.steps.includes(st.k)?"checked":""} ${x.done?"disabled":""}> ${esc(st.label)} <small>${fmt(addDays(x.d,st.off),{day:"numeric",month:"short"})}</small></label>`).join("")}</div></div>`).join("")||`<div class="small muted">No print ads yet.</div>`}</div>
     <div class="adrow"><input type="date" id="adNew" aria-label="New ad release date"><button type="button" class="btn sm" id="adAdd">+ Add ad</button></div>
-    <div class="small muted">Each ad shows on the calendar on its release date (Ads filter) and in Follow-ups.</div></div>`}
+    <div class="small muted">Each ad shows on the calendar on its release date. Its tasks (AT Team 4 days before, Department file 2 days before, DIPR approval 1 day before) are set automatically and move with the ad. They show in Follow-ups and in the Ads view of the calendar.</div></div>`}
+  ${a.type==="Ad"?`<div class="subparts"><div class="phase">Tasks before release</div>${a.date?`<div class="adsteps">${AD_STEPS.map(st=>`<label><input type="checkbox" data-ss="${st.k}" ${isDoneSt(a)||adRowSteps(a).includes(st.k)?"checked":""} ${isDoneSt(a)?"disabled":""}> ${esc(st.label)} <small>${fmt(addDays(a.date,st.off),{day:"numeric",month:"short"})}</small></label>`).join("")}</div>`:`<div class="small muted">Set a release date and the tasks appear here.</div>`}</div>`:""}
   ${a.type==="Ad"?"":`<div class="subparts"><div class="phase">What this activity needs</div>
     <div class="sp" role="group" aria-label="What this activity needs">${FORMATS.map((f,i)=>`<button type="button" class="spb" id="sp-${i}" data-f="${esc(f)}" aria-pressed="${hasFmt(a,f)}"><span class="tick" aria-hidden="true"></span>${esc(f)}</button>`).join("")}</div>
     <div class="small muted">Tap to switch each one on or off. <button class="x" type="button" id="dOpts">Edit option list</button></div>
@@ -983,6 +1009,8 @@ function drawDialog(){
   const adApply=L=>{const p=adsPatch(cur(),L);if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()};
   body.querySelectorAll("[data-ai]").forEach(el=>el.onchange=()=>{const L=adsOf(cur());const i=+el.dataset.ai;if(el.value)L[i].d=el.value;else L.splice(i,1);adApply(L)});
   body.querySelectorAll("[data-ar]").forEach(el=>el.onchange=()=>{const L=adsOf(cur());L[+el.dataset.ar].done=el.checked;adApply(L)});
+  body.querySelectorAll("[data-as]").forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.as.split(":");const L=adsOf(cur());const x=L[+i];x.steps=x.steps.filter(y=>y!==k);if(el.checked)x.steps.push(k);adApply(L)});
+  body.querySelectorAll("[data-ss]").forEach(el=>el.onchange=()=>{const st=adRowSteps(cur()).filter(y=>y!==el.dataset.ss);if(el.checked)st.push(el.dataset.ss);const p={printAd:st.length?stepsStr(st).trim():"None"};if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()});
   body.querySelectorAll("[data-ax]").forEach(el=>el.onclick=()=>{const L=adsOf(cur());L.splice(+el.dataset.ax,1);adApply(L)});
   const adAdd=body.querySelector("#adAdd");if(adAdd)adAdd.onclick=()=>{const v2=body.querySelector("#adNew").value;if(!v2){body.querySelector("#adNew").focus();return}adApply([...adsOf(cur()),{d:v2,done:false}])};
   body.querySelectorAll(".rqdates input").forEach(el=>el.onchange=()=>{const p=setFmtDate(cur(),el.dataset.f,el.value);if(isNew)Object.assign(draft,p);else patch(openId,p);drawDialog()});
