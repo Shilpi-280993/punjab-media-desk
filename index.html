@@ -565,7 +565,7 @@ function renderCal(){
     taskChips.filter(t=>t.d===ds).forEach(t=>{
       const c=document.createElement("button");c.type="button";c.className="chip ad task"+(t.done?" inactive":"")+(!t.done&&t.d<TODAY?" late":"");
       c.title=`${t.s.label} for the ad on ${fmt(t.adD,{day:"numeric",month:"short"})}. Double-click to open.`;
-      c.innerHTML=`<span class="ct">${esc(t.s.label)}</span><span class="cm">for ad on ${fmt(t.adD,{day:"numeric",month:"short"})}: ${esc(t.a.title||"Untitled")}</span><span class="dn${t.done?" on":""}" title="${t.done?"Reopen":"Mark done"}">✓</span>`;
+      c.innerHTML=`<span class="ct">${esc(t.a.title||"Untitled")}</span><span class="cm"><b>${esc(t.s.label)}</b> · ad on ${fmt(t.adD,{day:"numeric",month:"short"})}</span><span class="dn${t.done?" on":""}" title="${t.done?"Reopen":"Mark done"}">✓</span>`;
       c.ondblclick=e=>{e.stopPropagation();openEdit(t.a.id)};c.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openEdit(t.a.id)}};
       const dn=c.querySelector(".dn");dn.ondblclick=e=>e.stopPropagation();dn.onclick=e=>{e.preventDefault();e.stopPropagation();setTask(t,!t.done);toast(`${t.s.label} ${t.done?"reopened":"marked done"}`)};
       attachDrag(c,t.a.id,to=>{if(to===t.d)return;const nd=moveTaskTo(t,to);toast(`Moved the ad to ${fmt(nd,{weekday:"short",day:"numeric",month:"short"})}; its tasks moved with it`)});
